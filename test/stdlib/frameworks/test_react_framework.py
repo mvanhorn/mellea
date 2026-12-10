@@ -162,23 +162,27 @@ async def test_react_non_final_tool_continues():
 
 @pytest.mark.asyncio
 async def test_react_tools_from_model_options_merged():
-    """Tools provided via model_options[TOOLS] are merged with explicit tools."""
+    """Tools provided via model_options[TOOLS] are merged without mutating caller's list."""
+    explicit = _make_tool("explicit_tool")
     extra = _make_tool("extra_tool")
+    caller_tools = [explicit]
     backend = ScriptedBackend([_final_answer_call("ok")])
 
     _, ctx = await react(
         goal="g",
         context=ChatContext(),
         backend=backend,
-        tools=[],
+        tools=caller_tools,
         model_options={ModelOption.TOOLS: [extra]},
         loop_budget=5,
     )
-    # The ReactInitiator in the context should contain the merged tool
+    assert caller_tools == [explicit]
+    # The ReactInitiator in the context should contain both explicit and merged tools
     lin = ctx.view_for_generation()
     assert lin is not None
     initiators = [c for c in lin if isinstance(c, ReactInitiator)]
     assert len(initiators) == 1
+    assert explicit in initiators[0].tools
     assert extra in initiators[0].tools
 
 
